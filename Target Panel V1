@@ -1,0 +1,385 @@
+-- KahoXHub Target Panel (Siyah & Solid Kırmızı Tema)
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+-- Eski GUI varsa temizleme
+if CoreGui:FindFirstChild("KahoXHub_TargetGui") then
+    CoreGui.KahoXHub_TargetGui:Destroy()
+elseif LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("KahoXHub_TargetGui") then
+    LocalPlayer.PlayerGui.KahoXHub_TargetGui:Destroy()
+end
+
+-- Global Değişkenler
+_G.SelectedPlayer = ""
+_G.FlingEnabled = false
+
+-- Ana GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "KahoXHub_TargetGui"
+ScreenGui.ResetOnSpawn = false
+
+-- Delta CoreGui Koruması
+local success, err = pcall(function()
+    ScreenGui.Parent = CoreGui
+end)
+if not success then
+    ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- ==========================================
+-- 1. MENÜ AÇMA/KAPAMA SİMGESİ (KHXH LOGO)
+-- ==========================================
+local ToggleIcon = Instance.new("TextButton")
+ToggleIcon.Size = UDim2.new(0, 55, 0, 55)
+ToggleIcon.Position = UDim2.new(0.05, 0, 0.2, 0)
+ToggleIcon.BackgroundColor3 = Color3.fromRGB(15, 15, 15) -- Siyah arka plan
+ToggleIcon.BorderSizePixel = 0
+ToggleIcon.Text = "KHXH"
+ToggleIcon.TextColor3 = Color3.fromRGB(200, 20, 20) -- Mat Net Kırmızı
+ToggleIcon.TextSize = 14
+ToggleIcon.Font = Enum.Font.GothamBold
+ToggleIcon.Active = true
+ToggleIcon.Parent = ScreenGui
+
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.CornerRadius = UDim.new(0, 12)
+ToggleCorner.Parent = ToggleIcon
+
+local ToggleStroke = Instance.new("UIStroke")
+ToggleStroke.Color = Color3.fromRGB(200, 20, 20) -- Mat Kırmızı Kenarlık
+ToggleStroke.Thickness = 2
+ToggleStroke.Parent = ToggleIcon
+
+-- ==========================================
+-- 2. ANA PANEL (GUI FRAME)
+-- ==========================================
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 300, 0, 380)
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -190)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15) -- Siyah
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = true
+MainFrame.Active = true
+MainFrame.Parent = ScreenGui
+
+local FrameCorner = Instance.new("UICorner")
+FrameCorner.CornerRadius = UDim.new(0, 10)
+FrameCorner.Parent = MainFrame
+
+local FrameStroke = Instance.new("UIStroke")
+FrameStroke.Color = Color3.fromRGB(200, 20, 20) -- Mat Kırmızı Kenarlık
+FrameStroke.Thickness = 2
+FrameStroke.Parent = MainFrame
+
+-- Başlık: KahoXHub
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 25)
+Title.Position = UDim2.new(0, 0, 0, 8)
+Title.BackgroundTransparency = 1
+Title.Text = "KahoXHub"
+Title.TextColor3 = Color3.fromRGB(200, 20, 20) -- Mat Kırmızı
+Title.TextSize = 18
+Title.Font = Enum.Font.GothamBold
+Title.Parent = MainFrame
+
+-- Alt Başlık: Target Panel
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(1, 0, 0, 15)
+Subtitle.Position = UDim2.new(0, 0, 0, 30)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "Target Panel"
+Subtitle.TextColor3 = Color3.fromRGB(180, 180, 180) -- Net Gri (Okunabilirlik için)
+Subtitle.TextSize = 11
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.Parent = MainFrame
+
+-- Seçildi Bilgisi (Üst Kısım)
+local SelectedLabel = Instance.new("TextLabel")
+SelectedLabel.Size = UDim2.new(1, 0, 0, 20)
+SelectedLabel.Position = UDim2.new(0, 0, 0, 50)
+SelectedLabel.BackgroundTransparency = 1
+SelectedLabel.Text = "Seçildi: Yok"
+SelectedLabel.TextColor3 = Color3.fromRGB(255, 255, 255) -- Beyaz Yazı (Çok net okunur)
+SelectedLabel.TextSize = 13
+SelectedLabel.Font = Enum.Font.GothamBold
+SelectedLabel.Parent = MainFrame
+
+-- Ayırıcı Çizgi
+local Separator = Instance.new("Frame")
+Separator.Size = UDim2.new(0, 270, 0, 1)
+Separator.Position = UDim2.new(0.5, -135, 0, 75)
+Separator.BackgroundColor3 = Color3.fromRGB(200, 20, 20) -- Kırmızı Çizgi
+Separator.BorderSizePixel = 0
+Separator.Parent = MainFrame
+
+-- Oyuncu Listesi (ScrollingFrame)
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(0, 280, 0, 185)
+Scroll.Position = UDim2.new(0, 10, 0, 85)
+Scroll.BackgroundTransparency = 1
+Scroll.BorderSizePixel = 0
+Scroll.ScrollBarThickness = 3
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(200, 20, 20)
+Scroll.Parent = MainFrame
+
+local ListLayout = Instance.new("UIListLayout")
+ListLayout.Padding = UDim.new(0, 5)
+ListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+ListLayout.Parent = Scroll
+
+-- Kaydırma alanının otomatik boyutlandırılması (Mobil hatalarını önler)
+ListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    Scroll.CanvasSize = UDim2.new(0, 0, 0, ListLayout.AbsoluteContentSize.Y + 10)
+end)
+
+-- ==========================================
+-- 3. ALT BUTONLAR (FLING VE TP)
+-- ==========================================
+
+-- Fling Aç/Kapat Butonu
+local FlingBtn = Instance.new("TextButton")
+FlingBtn.Size = UDim2.new(0, 280, 0, 35)
+FlingBtn.Position = UDim2.new(0, 10, 0, 285)
+FlingBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+FlingBtn.Text = "Fling: KAPALI"
+FlingBtn.TextColor3 = Color3.fromRGB(200, 20, 20)
+FlingBtn.TextSize = 13
+FlingBtn.Font = Enum.Font.GothamBold
+FlingBtn.Parent = MainFrame
+
+local FlingCorner = Instance.new("UICorner")
+FlingCorner.CornerRadius = UDim.new(0, 6)
+FlingCorner.Parent = FlingBtn
+
+local FlingStroke = Instance.new("UIStroke")
+FlingStroke.Color = Color3.fromRGB(200, 20, 20)
+FlingStroke.Thickness = 1
+FlingStroke.Parent = FlingBtn
+
+-- TP Butonu
+local TpBtn = Instance.new("TextButton")
+TpBtn.Size = UDim2.new(0, 280, 0, 35)
+TpBtn.Position = UDim2.new(0, 10, 0, 330)
+TpBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+TpBtn.Text = "Seçilene Işınlan (TP)"
+TpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TpBtn.TextSize = 13
+TpBtn.Font = Enum.Font.GothamBold
+TpBtn.Parent = MainFrame
+
+local TpCorner = Instance.new("UICorner")
+TpCorner.CornerRadius = UDim.new(0, 6)
+TpCorner.Parent = TpBtn
+
+local TpStroke = Instance.new("UIStroke")
+TpStroke.Color = Color3.fromRGB(200, 20, 20)
+TpStroke.Thickness = 1
+TpStroke.Parent = TpBtn
+
+-- ==========================================
+-- 4. OYUNCU LİSTESİ GÜNCELLEME SİSTEMİ
+-- ==========================================
+local function updatePlayerList()
+    -- Mevcut butonları temizle
+    for _, child in ipairs(Scroll:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+    
+    -- Oyuncuları ekle
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local pBtn = Instance.new("TextButton")
+            pBtn.Size = UDim2.new(0, 260, 0, 30)
+            pBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+            pBtn.BorderSizePixel = 0
+            pBtn.Text = player.DisplayName .. " (@" .. player.Name .. ")"
+            pBtn.TextColor3 = Color3.fromRGB(255, 255, 255) -- Tamamen beyaz net yazı
+            pBtn.TextSize = 12
+            pBtn.Font = Enum.Font.GothamSemibold
+            pBtn.Parent = Scroll
+            
+            local pCorner = Instance.new("UICorner")
+            pCorner.CornerRadius = UDim.new(0, 5)
+            pCorner.Parent = pBtn
+            
+            pBtn.MouseButton1Click:Connect(function()
+                _G.SelectedPlayer = player.Name
+                SelectedLabel.Text = "Seçildi: " .. player.Name
+            end)
+        end
+    end
+end
+
+-- Oyuncu giriş/çıkış takibi
+Players.PlayerAdded:Connect(updatePlayerList)
+Players.PlayerRemoving:Connect(function(player)
+    if _G.SelectedPlayer == player.Name then
+        _G.SelectedPlayer = ""
+        SelectedLabel.Text = "Seçildi: Yok"
+        _G.FlingEnabled = false
+        FlingBtn.Text = "Fling: KAPALI"
+        FlingBtn.TextColor3 = Color3.fromRGB(200, 20, 20)
+        FlingBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    end
+    updatePlayerList()
+end)
+
+updatePlayerList()
+
+-- ==========================================
+-- 5. ETKİLEŞİM VE FONKSİYONLAR
+-- ==========================================
+
+-- Menü Göster/Gizle Buton İşlevi
+ToggleIcon.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+-- Sürükleme (Drag) Fonksiyonu
+local function makeDraggable(frame)
+    local dragInput, dragStart, startPos
+    
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragStart = input.Position
+            startPos = frame.Position
+            
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragInput = nil
+                end
+            end)
+        end
+    end)
+    
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+makeDraggable(MainFrame)
+makeDraggable(ToggleIcon)
+
+-- Teleport (TP) İşlevi
+TpBtn.MouseButton1Click:Connect(function()
+    if _G.SelectedPlayer ~= "" then
+        local targetPlayer = Players:FindFirstChild(_G.SelectedPlayer)
+        if targetPlayer then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            
+            local targetChar = targetPlayer.Character
+            local targetHrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+            
+            if hrp and targetHrp then
+                -- Zemine sıkışmamak için hedefin hafif üstüne ışınlar
+                hrp.CFrame = targetHrp.CFrame * CFrame.new(0, 3, 0)
+            end
+        end
+    else
+        TpBtn.Text = "Önce Oyuncu Seç!"
+        task.wait(1.5)
+        TpBtn.Text = "Seçilene Işınlan (TP)"
+    end
+end)
+
+-- Fling Açma/Kapatma Buton İşlevi
+FlingBtn.MouseButton1Click:Connect(function()
+    if _G.SelectedPlayer ~= "" then
+        _G.FlingEnabled = not _G.FlingEnabled
+        if _G.FlingEnabled then
+            FlingBtn.Text = "Fling: AÇIK"
+            FlingBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            FlingBtn.BackgroundColor3 = Color3.fromRGB(200, 20, 20) -- Aktifken arka plan kırmızı olur
+        else
+            FlingBtn.Text = "Fling: KAPALI"
+            FlingBtn.TextColor3 = Color3.fromRGB(200, 20, 20)
+            FlingBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        end
+    else
+        FlingBtn.Text = "Önce Oyuncu Seç!"
+        task.wait(1.5)
+        FlingBtn.Text = "Fling: KAPALI"
+    end
+end)
+
+-- ==========================================
+-- 6. FLING DÖNGÜSÜ (CORE ENGINE)
+-- ==========================================
+local wasFlinging = false
+
+task.spawn(function()
+    while true do
+        task.wait()
+        if _G.FlingEnabled and _G.SelectedPlayer ~= "" then
+            wasFlinging = true
+            local targetPlayer = Players:FindFirstChild(_G.SelectedPlayer)
+            if targetPlayer then
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                
+                local targetChar = targetPlayer.Character
+                local targetHrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+                local targetHum = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+                
+                if hrp and targetHrp and hum and targetHum and targetHum.Health > 0 then
+                    hum.PlatformStand = true -- Karakterin düşmesini önler ve stabil tutar
+                    
+                    -- Çarpışmaları kapatır, sıkışmayı engeller
+                    for _, part in ipairs(char:GetDescendants()) do
+                        if part:IsA("BasePart") then
+                            part.CanCollide = false
+                        end
+                    end
+                    
+                    -- Fling mekanizması: Karakteri kendi ekseninde çok hızlı döndürme
+                    hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    hrp.AssemblyAngularVelocity = Vector3.new(0, 99999, 0)
+                    hrp.Velocity = Vector3.new(0, 0, 0)
+                    hrp.RotVelocity = Vector3.new(0, 99999, 0)
+                    
+                    -- Hedef oyuncunun tam ortasına yapışır
+                    hrp.CFrame = targetHrp.CFrame * CFrame.new(0, 0, 0)
+                end
+            else
+                -- Hedef oyundan çıktıysa fling'i otomatik kapat
+                _G.FlingEnabled = false
+                FlingBtn.Text = "Fling: KAPALI"
+                FlingBtn.TextColor3 = Color3.fromRGB(200, 20, 20)
+                FlingBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+            end
+        else
+            -- Fling kapatıldığında fiziksel değerleri normale döndürme
+            if wasFlinging then
+                wasFlinging = false
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                
+                if hum then
+                    hum.PlatformStand = false
+                end
+                if hrp then
+                    hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+                    hrp.Velocity = Vector3.new(0, 0, 0)
+                    hrp.RotVelocity = Vector3.new(0, 0, 0)
+                end
+            end
+        end
+    end
+end)
